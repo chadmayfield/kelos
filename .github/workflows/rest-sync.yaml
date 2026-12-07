@@ -111,13 +111,21 @@ jobs:
           go vet ./internal/capture/...
           go build -o /tmp/kelos-capture ./cmd/kelos-capture
 
+      # Upstream releases often change files under .github/workflows. GitHub
+      # refuses to let GITHUB_TOKEN push such commits, and no "permissions:"
+      # entry can allow it. REST_SYNC_TOKEN is a fine-grained PAT scoped to this
+      # repository with "Contents: write" and "Workflows: write".
       - name: Push the branch and tag
         if: steps.find.outputs.skip == 'false'
         env:
           RELEASE: ${{ steps.find.outputs.release }}
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.REST_SYNC_TOKEN }}
         run: |
           set -euo pipefail
+          if [ -z "${GH_TOKEN}" ]; then
+            echo "::error::secret REST_SYNC_TOKEN is not set; it needs Contents and Workflows write on this repository"
+            exit 1
+          fi
           gh auth setup-git
           git push origin "HEAD:refs/heads/rest/${RELEASE}"
           git tag "${RELEASE}-rest.1"
